@@ -1,4 +1,4 @@
-import SamplePage from './pages/SamplePage';
+import PersonalHomePage from './pages/PersonalHomePage';
 import type { ReactNode } from 'react';
 
 export interface RouteConfig {
@@ -12,9 +12,9 @@ export interface RouteConfig {
 
 export const routes: RouteConfig[] = [
   {
-    name: 'Sample Page',
+    name: '个人主页',
     path: '/',
-    element: <SamplePage />,
+    element: <PersonalHomePage />,
     public: true,
   }
 ];
