@@ -10,7 +10,7 @@ import {
   Bot,
   User,
   Briefcase,
-  Rocket,
+  Pencil,
   Compass,
   Coffee,
   Loader2,
@@ -179,7 +179,7 @@ export default function PersonalHomePage() {
       <section className="max-w-3xl mx-auto px-4 md:px-6 pb-8">
         <div className="grid gap-4 md:grid-cols-3">
           <InfoCard
-            icon={<Rocket className="h-5 w-5 text-primary" />}
+            icon={<Pencil className="h-5 w-5 text-primary" />}
             title="最近在做"
             content="摸索 AI 工具并进行实操运用"
           />
