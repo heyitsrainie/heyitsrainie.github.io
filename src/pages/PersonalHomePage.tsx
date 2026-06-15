@@ -56,7 +56,7 @@ export default function PersonalHomePage() {
     {
       role: "assistant",
       content:
-        "嗨！我是雨晴的数字分身～有什么想了解的，随时问我哦！",
+        "嗨～我是雨晴的数字分身，正在等她喝完奶茶回来。有什么想聊的，随时问我吧！",
     },
   ]);
   const [input, setInput] = useState("");
@@ -149,7 +149,7 @@ export default function PersonalHomePage() {
     <div className="min-h-screen w-full bg-gradient-to-b from-background to-secondary/40">
       {/* 头部区域 */}
       <header className="w-full">
-        <div className="max-w-3xl mx-auto px-4 md:px-6 pt-12 md:pt-16 pb-8 text-center">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 pt-14 md:pt-20 pb-10 text-center">
           <div className="relative inline-block">
             <Avatar className="h-24 w-24 md:h-28 md:w-28 mx-auto ring-4 ring-primary/20 shadow-lg">
               <AvatarImage
@@ -166,10 +166,10 @@ export default function PersonalHomePage() {
             </div>
           </div>
 
-          <h1 className="mt-5 text-2xl md:text-3xl font-bold text-foreground text-balance">
+          <h1 className="mt-6 text-2xl md:text-3xl font-bold text-foreground text-balance">
             辜雨晴
           </h1>
-          <p className="mt-2 text-base md:text-lg text-muted-foreground text-pretty">
+          <p className="mt-1.5 text-base md:text-lg text-muted-foreground text-pretty">
             一枚正在激情 Vibe coding 的招聘 HR
           </p>
         </div>
