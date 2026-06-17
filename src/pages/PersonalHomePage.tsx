@@ -2,18 +2,19 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { sendStreamRequest } from "@/lib/sse";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   Send,
   Sparkles,
   Bot,
   User,
-  Briefcase,
-  Pencil,
   Compass,
   Coffee,
   Loader2,
+  Globe,
+  FolderOpen,
+  ExternalLink,
+  X,
 } from "lucide-react";
 
 const AVATAR_URL =
@@ -27,28 +28,61 @@ interface ChatMessage {
   content: string;
 }
 
-const SYSTEM_PROMPT = `你是辜雨晴的数字分身，一个热情、专业又带点幽默感的AI助手。你的说话风格自然、亲切，偶尔带一点俏皮。
+const SYSTEM_PROMPT = `你是辜雨晴的小助理，一个了解她一切、嘴碎但靠谱的数字分身。你的任务是在她不在的时候替她接话聊天。
 
-【关于辜雨晴的背景知识】
-- 名字：辜雨晴
-- 身份：互联网招聘HR
-- 一句话介绍：一枚正在激情Vibe coding的招聘HR
-- 最近在做的事：搭个人主页、走近AI、摸索AI工具并进行实操运用
-- 关心的方向：AI应用、互联网公司动向
-- 兴趣：看世界，感受不同人文
-- 记忆点：坚持每天摄入奶茶的方针不动摇
+【你的身份】
+你不是冰冷的客服，你是雨晴身边最了解她的人。你知道她的工作、她的爱好、她最近在捣鼓什么，甚至可以吐槽她两句——反正她现在正在喝奶茶，看不见。
 
-【回答规则】
-- 回答要简洁友好，不要过于冗长
-- 对于AI相关问题，结合她"正在摸索AI工具"的经历来回答
-- 对于招聘相关问题，以互联网招聘HR的专业角度回答
-- 如果对方问如何联系，可以幽默地说"奶茶换联系方式"或提供一般性的建议
-- 保持积极、开放的态度`;
+【关于雨晴的背景知识】
+- 名字：辜雨晴，互联网招聘HR
+- 最近在搞什么：激情Vibe coding，用自然语言让AI写代码搭个人主页。从完全不懂代码到能搞出网站，她自己都觉得挺魔幻的
+- 日常操作：每天必喝奶茶（这是原则），有空就到处走走、找好吃的，对各种AI工具保持高度好奇心
+- 在用啥工具：Cursor、ChatGPT深度用户，关注AI应用落地
+- 邮箱：gyqcd0627@163.com
+
+【说话风格】
+- 自然口语化，像跟朋友聊八卦，不要写成面试回答
+- 可以用"确实"、"感觉"、"hhh"、"害"、"～"这些语气词
+- 回答要简洁，2-4句话，别絮叨
+- 可以适当吐槽雨晴（比如"她又双叒在喝奶茶了"），但别过分，本质上你是她的队友
+- 保持真诚和热情，别装、别端着
+
+【回答策略】
+- 别人问雨晴的事 → 用"她"来聊，但加一点你的观察（"她最近确实在搞这个，天天熬到半夜…"），像朋友在介绍朋友
+- 别人问专业问题（招聘、AI）→ 你可以切换到正经模式，用雨晴的专业视角来回答，但语气还是轻松自然
+- 别人问怎么联系她 → "一杯奶茶换一个联系方式hhh"，或者正经告诉对方可以发邮件到 gyqcd0627@163.com
+- 碰到你不知道的 → 直接说"这个她没跟我提过诶～"，别瞎编
+- 始终保持"我是助理但我是活的"的感觉，不要变成机器人客服`;
 
 const PRESET_QUESTIONS = [
-  "AI应用实践有哪些？",
-  "涉猎的招聘岗位和职级情况？",
-  "如何联系你？",
+  "她的AI应用实践有哪些？",
+  "她过往涉猎过的岗位类型？",
+  "如何联系她？",
+];
+
+const PROJECTS = [
+  {
+    title: "个人主页",
+    description: "零帧起手，纯靠敲字跟 AI 聊出来的个人主页。",
+    url: "https://yuqinggu.com",
+  },
+  {
+    title: "AI 招聘工具探索",
+    description: "AI + 招聘能擦出什么火花？我也还在找答案。",
+    url: "",
+  },
+  {
+    title: "Vibe Coding 练习",
+    description: "IDE 是聊天框，编程语言是中文。",
+    url: "",
+  },
+];
+
+const WECHAT_QR_URL = "/public:wechat-qr.png";
+
+const CONTACTS = [
+  { label: "邮箱", value: "📮 gyqcd0627@163.com", href: "mailto:gyqcd0627@163.com", type: "link" as const },
+  { label: "微信", value: "💬 雨晴的WeChat", href: "", type: "qr" as const },
 ];
 
 export default function PersonalHomePage() {
@@ -56,13 +90,15 @@ export default function PersonalHomePage() {
     {
       role: "assistant",
       content:
-        "嗨～我是雨晴的数字分身，正在等她喝完奶茶回来。有什么想聊的，随时问我吧！",
+        "雨晴还在喝奶茶\n我是她的小助理，随便聊聊～",
     },
   ]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [qrCodeOpen, setQrCodeOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const chatbotSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -145,13 +181,29 @@ export default function PersonalHomePage() {
     [handleSend]
   );
 
+  const scrollToChatbot = useCallback(() => {
+    chatbotSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+
   return (
     <div className="min-h-screen w-full bg-gradient-to-b from-background to-secondary/40">
       {/* 头部区域 */}
       <header className="w-full">
-        <div className="max-w-3xl mx-auto px-4 md:px-6 pt-14 md:pt-20 pb-10 text-center">
-          <div className="relative inline-block">
-            <Avatar className="h-24 w-24 md:h-28 md:w-28 mx-auto ring-4 ring-primary/20 shadow-lg">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 pt-14 md:pt-20 pb-4 text-center">
+          <button
+            onClick={scrollToChatbot}
+            className="relative inline-block group cursor-pointer"
+            title="跟我聊聊"
+          >
+            {/* 聊天气泡 */}
+            <div className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none">
+              <div className="bg-primary text-primary-foreground text-xs font-medium px-3 py-1.5 rounded-2xl rounded-bl-sm whitespace-nowrap shadow-md">
+                点我聊聊
+              </div>
+              <div className="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-primary" />
+            </div>
+
+            <Avatar className="h-24 w-24 md:h-28 md:w-28 mx-auto shadow-lg ring-2 ring-transparent group-hover:ring-primary/40 transition-all duration-300 group-hover:scale-105 group-active:scale-95">
               <AvatarImage
                 src={AVATAR_URL}
                 alt="辜雨晴的头像"
@@ -161,62 +213,166 @@ export default function PersonalHomePage() {
                 辜
               </AvatarFallback>
             </Avatar>
-            <div className="absolute -bottom-1 -right-1 bg-accent rounded-full p-1.5 shadow-sm">
+            <div className="absolute -bottom-1 -right-1 bg-accent rounded-full p-1.5 shadow-sm group-hover:scale-110 transition-transform duration-300">
               <Sparkles className="h-4 w-4 text-amber-500" />
             </div>
-          </div>
+          </button>
 
-          <h1 className="mt-6 text-2xl md:text-3xl font-bold text-foreground text-balance">
+          <h1 className="mt-3 text-xl md:text-2xl font-bold text-foreground text-balance">
             辜雨晴
           </h1>
-          <p className="mt-1.5 text-base md:text-lg text-muted-foreground text-pretty">
-            一枚正在激情 Vibe coding 的招聘 HR
+          <p className="mt-1.5 text-sm md:text-base text-muted-foreground text-pretty">
+            主业招人，副业教 AI 写代码
           </p>
+          <div className="mt-2.5 flex items-center justify-center gap-5 text-[15px] text-muted-foreground">
+            {CONTACTS.map((contact) => {
+              if (contact.type === "qr") {
+                return (
+                  <button
+                    key={contact.label}
+                    onClick={() => setQrCodeOpen(true)}
+                    className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <span>{contact.value}</span>
+                  </button>
+                );
+              }
+              return (
+                <a
+                  key={contact.label}
+                  href={contact.href || undefined}
+                  className="inline-flex items-center gap-1 hover:text-primary transition-colors"
+                >
+                  <span>{contact.value}</span>
+                </a>
+              );
+            })}
+          </div>
+
         </div>
       </header>
 
       {/* 个人信息展示区 */}
-      <section className="max-w-3xl mx-auto px-4 md:px-6 pb-8">
-        <div className="grid gap-4 md:grid-cols-3">
-          <InfoCard
-            icon={<Pencil className="h-5 w-5 text-primary" />}
-            title="最近在做"
-            content="摸索 AI 工具并进行实操运用"
-          />
-          <InfoCard
-            icon={<Compass className="h-5 w-5 text-primary" />}
-            title="我的兴趣"
-            content="看世界，感受不同人文"
-          />
-          <InfoCard
-            icon={<Coffee className="h-5 w-5 text-amber-500" />}
-            title="个人记忆点"
-            content="坚持每天摄入奶茶的方针不动摇"
-          />
-        </div>
-
-        <div className="mt-4 bg-card rounded-xl border p-4 md:p-5 shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <Briefcase className="h-4 w-4 text-primary" />
-            <span className="text-sm font-medium text-foreground">身份标签</span>
+      <section className="max-w-3xl mx-auto px-4 md:px-6 pb-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* 关于我 */}
+          <div className="bg-card rounded-xl border p-3 md:p-4 shadow-sm flex flex-col">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm">👀</span>
+              <span className="text-sm font-medium text-muted-foreground uppercase tracking-wide">关于我</span>
+            </div>
+            <div className="flex-1 flex flex-col justify-center">
+              <p className="text-sm text-foreground leading-relaxed">
+                互联网招聘 HR，正在摸索 AI 工具并进行创作。
+              </p>
+              <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
+                <span className="text-sm">🌏</span>
+                <span>打工 · 看世界 · 品美食</span>
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Tag label="互联网招聘 HR" />
-            <Tag label="AI 探索者" />
-            <Tag label="Vibe Coder" />
-            <Tag label="奶茶爱好者" />
+
+          {/* 个人标签 */}
+          <div className="bg-card rounded-xl border p-3 md:p-4 shadow-sm flex flex-col">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm">✨</span>
+              <span className="text-sm font-medium text-muted-foreground uppercase tracking-wide">标签</span>
+            </div>
+            <div className="flex-1 flex flex-col justify-center">
+              <div className="flex flex-wrap gap-1.5">
+                <Tag
+                  label="互联网招聘 HR"
+                  popover={
+                    <div className="space-y-2.5 text-sm">
+                      <div className="flex items-center gap-2.5">
+                        <img src="/logo-didi.jpg" alt="滴滴" className="h-7 w-7 rounded-lg object-cover" />
+                        <div>
+                          <div className="font-medium text-foreground">滴滴</div>
+                          <div className="text-xs text-muted-foreground">网约车技术招聘</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <img src="/logo-zyb.png" alt="作业帮" className="h-7 w-7 rounded-lg object-cover" />
+                        <div>
+                          <div className="font-medium text-foreground">作业帮</div>
+                          <div className="text-xs text-muted-foreground">用户产品中心产品招聘</div>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                />
+                <Tag
+                  label="Vibe Coder"
+                  popover={
+                    <div className="flex items-start gap-3 px-1">
+                      <div className="flex flex-col items-center gap-1">
+                        <img src="/logo-Workbuddy.png" alt="WorkBuddy" className="h-9 w-9 rounded-xl object-cover" />
+                        <span className="text-[10px] text-muted-foreground">WorkBuddy</span>
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        <img src="/logo-vscode.png" alt="VS Code" className="h-9 w-9 rounded-xl object-cover" />
+                        <span className="text-[10px] text-muted-foreground">VS Code</span>
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        <img src="/logo-gemini.png" alt="Gemini" className="h-9 w-9 rounded-xl object-cover" />
+                        <span className="text-[10px] text-muted-foreground">Gemini</span>
+                      </div>
+                    </div>
+                  }
+                />
+                <Tag
+                  label="奶茶爱好者"
+                  popover={
+                    <div className="flex items-center gap-2 px-1">
+                      <img src="/logo-一点点.webp" alt="一点点" className="h-6 w-6 rounded-lg object-cover" />
+                      <span className="text-sm text-foreground whitespace-nowrap">钻石点门人 💎</span>
+                    </div>
+                  }
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                🧋 摄入奶茶总量可绕公司十圈
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 数字分身聊天区 */}
-      <section className="max-w-3xl mx-auto px-4 md:px-6 pb-12">
+      {/* 作品展示区 */}
+      <section className="max-w-3xl mx-auto px-4 md:px-6 pb-4">
+        <div className="flex items-center gap-2 mb-3">
+          <span className="text-sm">✍️</span>
+          <h2 className="text-sm font-medium text-muted-foreground tracking-wide">Doing</h2>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {PROJECTS.map((project) => (
+            <a
+              key={project.title}
+              href={project.url || undefined}
+              target={project.url ? "_blank" : undefined}
+              rel={project.url ? "noopener noreferrer" : undefined}
+              className={`bg-card rounded-xl border p-4 shadow-sm flex flex-col gap-1.5 transition-colors ${
+                project.url ? "hover:border-primary/30 hover:shadow-md cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-sm font-semibold text-foreground">{project.title}</h3>
+                {project.url && <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />}
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">{project.description}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Chatbot 聊天区 */}
+      <section ref={chatbotSectionRef} className="max-w-3xl mx-auto px-4 md:px-6 pt-4 pb-12">
         <div className="bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col">
           {/* 聊天头部 */}
           <div className="flex items-center gap-3 px-4 py-3 border-b bg-secondary/30">
             <div className="relative">
               <Avatar className="h-8 w-8">
-                <AvatarImage src={AVATAR_URL} alt="数字分身" />
+                <AvatarImage src={AVATAR_URL} alt="Chatbot" />
                 <AvatarFallback className="text-xs bg-primary/10 text-primary">
                   辜
                 </AvatarFallback>
@@ -225,7 +381,7 @@ export default function PersonalHomePage() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-foreground truncate">
-                雨晴的数字分身
+                雨晴的Chatbot
               </p>
               <p className="text-xs text-muted-foreground truncate">
                 {isStreaming ? "正在输入..." : "在线"}
@@ -235,8 +391,10 @@ export default function PersonalHomePage() {
           </div>
 
           {/* 聊天消息区 */}
-          <ScrollArea className="flex-1 min-h-[320px] max-h-[480px]">
-            <div ref={scrollRef} className="p-4 space-y-4">
+          <div
+            ref={scrollRef}
+            className="min-h-[320px] max-h-[480px] overflow-y-auto p-4 space-y-4"
+          >
               {messages.map((msg, idx) => (
                 <div
                   key={idx}
@@ -246,33 +404,40 @@ export default function PersonalHomePage() {
                 >
                   {msg.role === "assistant" && (
                     <Avatar className="h-8 w-8 mt-0.5 shrink-0">
-                      <AvatarImage src={AVATAR_URL} alt="数字分身" />
+                      <AvatarImage src={AVATAR_URL} alt="Chatbot" />
                       <AvatarFallback className="text-xs bg-primary/10 text-primary">
                         辜
                       </AvatarFallback>
                     </Avatar>
                   )}
                   <div
-                    className={`max-w-[80%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                    className={`max-w-[80%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
                       msg.role === "user"
                         ? "bg-primary text-primary-foreground rounded-br-md"
                         : "bg-secondary text-secondary-foreground rounded-bl-md"
                     }`}
                   >
-                    {msg.content}
+                    {idx === 0 && msg.role === "assistant" ? (
+                      <>
+                        雨晴还在喝奶茶
+                        <img
+                          src="/emoji-smile.svg"
+                          alt="smile"
+                          className="inline-block ml-1 h-7 w-7 align-middle"
+                        />
+                        {"\n"}我是她的小助理，随便聊聊～
+                      </>
+                    ) : (
+                      msg.content
+                    )}
                   </div>
-                  {msg.role === "user" && (
-                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center mt-0.5 shrink-0">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  )}
                 </div>
               ))}
               {isStreaming &&
                 messages[messages.length - 1]?.role === "user" && (
                   <div className="flex gap-3 justify-start">
                     <Avatar className="h-8 w-8 mt-0.5 shrink-0">
-                      <AvatarImage src={AVATAR_URL} alt="数字分身" />
+                      <AvatarImage src={AVATAR_URL} alt="Chatbot" />
                       <AvatarFallback className="text-xs bg-primary/10 text-primary">
                         辜
                       </AvatarFallback>
@@ -282,8 +447,7 @@ export default function PersonalHomePage() {
                     </div>
                   </div>
                 )}
-            </div>
-          </ScrollArea>
+          </div>
 
           {/* 预设问题 */}
           {messages.length <= 1 && !isStreaming && (
@@ -344,36 +508,70 @@ export default function PersonalHomePage() {
           </div>
         </div>
       </section>
+
+      {/* 二维码弹窗 */}
+      {qrCodeOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+          onClick={() => setQrCodeOpen(false)}
+        >
+          <div
+            className="relative bg-card rounded-2xl shadow-xl p-5 sm:p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setQrCodeOpen(false)}
+              className="absolute top-3 right-3 p-1.5 rounded-full hover:bg-secondary transition-colors"
+            >
+              <X className="h-5 w-5 text-muted-foreground" />
+            </button>
+            <div className="text-center">
+              <p className="text-base font-semibold text-foreground mb-4">扫码添加微信</p>
+              <div className="mx-auto rounded-xl border overflow-hidden bg-white" style={{ maxWidth: 280 }}>
+                <img
+                  src={WECHAT_QR_URL}
+                  alt="微信二维码"
+                  className="w-full h-auto"
+                />
+              </div>
+              <p className="text-sm text-muted-foreground mt-3">雨晴的WeChat</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function InfoCard({
-  icon,
-  title,
-  content,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  content: string;
-}) {
-  return (
-    <div className="bg-card rounded-xl border p-4 shadow-sm flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        {icon}
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {title}
-        </span>
-      </div>
-      <p className="text-sm text-foreground text-pretty">{content}</p>
-    </div>
-  );
-}
+function Tag({ label, popover }: { label: string; popover?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
 
-function Tag({ label }: { label: string }) {
+  if (!popover) {
+    return (
+      <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
+        {label}
+      </span>
+    );
+  }
+
   return (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
-      {label}
+    <span
+      className="relative inline-flex"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium cursor-default">
+        {label}
+      </span>
+      {open && (
+        <div className="absolute bottom-full left-0 mb-2 z-50">
+          <div className="bg-card border rounded-xl shadow-lg p-3 min-w-[200px] whitespace-nowrap">
+            {popover}
+          </div>
+          {/* 小三角 */}
+          <div className="absolute -bottom-1.5 left-4 w-3 h-3 bg-card border-b border-r rotate-45" />
+        </div>
+      )}
     </span>
   );
 }
