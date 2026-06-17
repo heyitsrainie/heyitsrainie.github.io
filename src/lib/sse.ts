@@ -1,8 +1,4 @@
-import ky, {
-  type KyResponse,
-  type AfterResponseHook,
-  type NormalizedOptions,
-} from "ky";
+import ky, { type AfterResponseHook } from "ky";
 import { createParser, type EventSourceParser } from "eventsource-parser";
 
 export interface SSEOptions {
@@ -13,11 +9,7 @@ export interface SSEOptions {
 }
 
 export function createSSEHook(options: SSEOptions): AfterResponseHook {
-  const hook: AfterResponseHook = async (
-    request: Request,
-    _options: NormalizedOptions,
-    response: KyResponse
-  ) => {
+  const hook: AfterResponseHook = async ({ request, response }) => {
     if (!response.ok || !response.body) return;
 
     let completed = false;
@@ -32,9 +24,7 @@ export function createSSEHook(options: SSEOptions): AfterResponseHook {
     const parser: EventSourceParser = createParser({
       onEvent: (event) => {
         if (!event.data) return;
-        for (const chunk of event.data.split("\\ ")) {
-          options.onData(chunk);
-        }
+        options.onData(event.data);
       },
     });
 

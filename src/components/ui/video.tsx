@@ -1,7 +1,7 @@
 /**
  * Video Player Component
  *
- * Video player based on video-react wrapper, supports custom poster, autoplay, mute and other features
+ * Video player based on react-player wrapper, supports custom poster, autoplay, mute and other features
  *
  * Usage example:
  * <Video
@@ -10,20 +10,7 @@
  * />
  */
 
-import {
-    Player,
-    BigPlayButton,
-    ControlBar,
-    PlayToggle,
-    CurrentTimeDisplay,
-    TimeDivider,
-    DurationDisplay,
-    FullscreenToggle,
-    VolumeMenuButton,
-    ProgressControl
-} from 'video-react';
-import 'video-react/dist/video-react.css';
-import './video.css';
+import ReactPlayer from 'react-player';
 import { cn } from '@/lib/utils';
 
 interface VideoProps {
@@ -43,6 +30,12 @@ interface VideoProps {
     aspectRatio?: 'auto' | '16:9' | '4:3' | (string & {});
 }
 
+/** Convert "16:9" / "4:3" / "auto" into a CSS aspect-ratio value (or undefined for auto). */
+function toCssAspectRatio(aspectRatio: VideoProps['aspectRatio']): string | undefined {
+    if (!aspectRatio || aspectRatio === 'auto') return undefined;
+    return aspectRatio.includes(':') ? aspectRatio.replace(':', ' / ') : aspectRatio;
+}
+
 export default function Video({
     className,
     src,
@@ -52,30 +45,19 @@ export default function Video({
     controls = true,
     aspectRatio = 'auto'
 }: VideoProps) {
+    const ratio = toCssAspectRatio(aspectRatio);
     return (
-        <div className={cn('min-w-[100px]', className)} custom-component="video">
-            <Player
-                poster={poster}
+        <div className={cn('min-w-[100px] w-full', className)} custom-component="video">
+            <ReactPlayer
                 src={src}
-                autoPlay={autoPlay}
+                poster={poster}
+                playing={autoPlay}
                 muted={muted}
-                aspectRatio={aspectRatio}
-            >
-                <ControlBar
-                    disableDefaultControls
-                    autoHide
-                    disableCompletely={!controls}
-                >
-                    <PlayToggle key="play-toggle" />
-                    <VolumeMenuButton key="volume-menu-button" vertical />
-                    <CurrentTimeDisplay key="current-time-display" />
-                    <TimeDivider key="time-divider" />
-                    <DurationDisplay key="duration-display" />
-                    <ProgressControl key="progress-control" />
-                    <FullscreenToggle key="fullscreen-toggle" />
-                </ControlBar>
-                <BigPlayButton position="center" />
-            </Player>
+                controls={controls}
+                width="100%"
+                height={ratio ? undefined : '100%'}
+                style={ratio ? { aspectRatio: ratio } : undefined}
+            />
         </div>
     );
 }

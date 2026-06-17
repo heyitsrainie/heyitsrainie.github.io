@@ -32,3 +32,8 @@ history/*.json
 .vite_cache
 /.skills
 /tasks
+
+# Env files (local secrets / config)
+.env
+.env.*
+!.env.example
